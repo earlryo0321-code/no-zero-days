@@ -19,7 +19,7 @@ export function saveWorkout(s,{exerciseId,date,sets,memo=''}){
  return record;
 }
 export function initial(){return {version:VERSION,bodies:['胸','背中','脚','肩','上腕二頭筋','上腕三頭筋','腹筋','前腕','その他'].map((name,i)=>({id:'body-'+i,name,color:['#E57676','#6499E8','#70B78A','#DE9B60','#A17BE8','#D782B3','#D4BE68','#68C2CD','#9CA3AF'][i],icon:i,collapsed:false})),exercises:[],records:[],drafts:{},visits:[],photos:[],settings:{step:2.5,theme:'dark',backup:null}};}
-export function validate(s){
+export function validate(s,{allowPhotoMetadata=false}={}){
  if(!s||s.version!==1)throw Error('対応していないバックアップ形式です');
  const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
  const str=x=>typeof x==='string';
@@ -31,7 +31,7 @@ export function validate(s){
  if(s.records.some(x=>!date(x.date)||!str(x.bodyId)||!str(x.bodyName)||!str(x.memo)||!s.exercises.some(e=>e.id===x.exerciseId)||!validSets(x.sets)))throw Error('記録データが不正です');
  if(new Set(s.records.map(x=>x.date+'|'+x.exerciseId)).size!==s.records.length)throw Error('記録が重複しています');
  if(s.visits.some(x=>!date(x)))throw Error('来館日が不正です');
- if(s.photos.some(x=>!date(x.date)||!str(x.memo)||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.data)||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.thumb)))throw Error('写真データが不正です');
+ if(s.photos.some(x=>!date(x.date)||!str(x.memo)||!(allowPhotoMetadata&&x.data===undefined)&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.data)||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.thumb)))throw Error('写真データが不正です');
  if(!s.settings||!Number.isFinite(+s.settings.step)||+s.settings.step<=0||+s.settings.step>1000||(s.settings.backup!==null&&(typeof s.settings.backup!=='string'||!Number.isFinite(Date.parse(s.settings.backup))))||!['dark','light'].includes(s.settings.theme)||!s.drafts||typeof s.drafts!=='object'||Array.isArray(s.drafts))throw Error('設定・下書きが不正です');
  for(const [key,d] of Object.entries(s.drafts)){if(!d||!str(d.memo)||!Array.isArray(d.sets)||!d.sets.length||!date(key.slice(key.lastIndexOf('|')+1))||!d.sets.every(x=>typeof x==='object'&&['string','number'].includes(typeof x.w)&&['string','number'].includes(typeof x.r)))throw Error('下書きが不正です');if(!s.exercises.some(e=>key.startsWith(e.id+'|')))throw Error('下書きの種目が不正です');}
  return s;
