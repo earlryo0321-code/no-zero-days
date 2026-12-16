@@ -7,6 +7,17 @@ export const best=r=>Math.max(0,...r.sets.map(s=>rm(+s.w,+s.r)));
 export const volume=r=>r.sets.reduce((v,s)=>v+(+s.w||0)*+s.r,0);
 export const visits=s=>[...new Set([...s.visits,...s.records.map(r=>r.date)])].sort();
 export const bodyDays=(s,id)=>[...new Set(s.records.filter(r=>r.bodyId===id).map(r=>r.date))].sort();
+export const exerciseTrend=(s,id)=>s.records.filter(r=>r.exerciseId===id&&best(r)>0).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({date:r.date,value:best(r)}));
+export function saveWorkout(s,{exerciseId,date,sets,memo=''}){
+ const exercise=s.exercises.find(e=>e.id===exerciseId);
+ if(!exercise||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||date>today())throw Error('種目と記録日を確認してください');
+ const complete=sets.filter(v=>!(String(v.w).trim()===''&&String(v.r).trim()===''));
+ if(!complete.length||complete.some(v=>String(v.w).trim()===''||String(v.r).trim()===''||!Number.isFinite(+v.w)||+v.w<0||+v.w>10000||!Number.isInteger(+v.r)||+v.r<1||+v.r>10000))throw Error('1セット以上の重量（0〜10000kg）と回数（1〜10000回の整数）を入力してください');
+ const old=s.records.find(r=>r.exerciseId===exerciseId&&r.date===date),body=s.bodies.find(b=>b.id===exercise.bodyId);
+ const record={id:old?.id||uid(),exerciseId,date,bodyId:old?.bodyId||body.id,bodyName:old?.bodyName||body.name,sets:complete.map(v=>({w:+v.w,r:+v.r})),memo};
+ s.records=s.records.filter(r=>r.id!==record.id);s.records.push(record);delete s.drafts[exerciseId+'|'+date];
+ return record;
+}
 export function initial(){return {version:VERSION,bodies:['胸','背中','脚','肩','上腕二頭筋','上腕三頭筋','腹筋','前腕','その他'].map((name,i)=>({id:'body-'+i,name,color:['#E57676','#6499E8','#70B78A','#DE9B60','#A17BE8','#D782B3','#D4BE68','#68C2CD','#9CA3AF'][i],icon:i,collapsed:false})),exercises:[],records:[],drafts:{},visits:[],photos:[],settings:{step:2.5,theme:'dark',backup:null}};}
 export function validate(s){
  if(!s||s.version!==1)throw Error('対応していないバックアップ形式です');
